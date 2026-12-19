@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>煤矿实时查看工具</title>
+<meta name="description" content="汇总全国规模以上工业原煤产量、分省份产量、重点煤企商品煤产量，数据来自国家统计局及上市公司年报，支持上传企业/煤矿明细。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+:root{
+  --coal-950:#0c0a09; --coal-900:#1c1917; --coal-800:#292524; --coal-700:#44403c;
+  --amber:#f59e0b; --amber-600:#d97706; --amber-50:#fffbeb;
+  --bg:#f5f5f4; --card:#ffffff; --line:#e7e5e4; --line-strong:#d6d3d1;
+  --text:#1c1917; --muted:#78716c; --muted-2:#a8a29e;
+  --up:#15803d; --up-bg:#f0fdf4; --down:#dc2626; --down-bg:#fef2f2; --blue:#2563eb; --blue-bg:#eff6ff;
+  --shadow:0 1px 2px rgba(28,25,23,.05),0 8px 24px -12px rgba(28,25,23,.12);
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ===== 顶部 ===== */
+.hero{
+  background:
+    radial-gradient(1100px 380px at 85% -120px,rgba(245,158,11,.28),transparent 60%),
+    linear-gradient(135deg,#0c0a09 0%,#1c1917 52%,#292524 100%);
+  color:#fafaf9;padding:46px 0 54px;position:relative;overflow:hidden;
+}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:linear-gradient(to bottom,transparent,#000 30%,transparent)}
+.hero .wrap{position:relative;z-index:1}
+.hero .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.14em;color:#fcd34d;font-weight:500;margin-bottom:14px}
+.hero .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px rgba(245,158,11,.22)}
+.hero h1{font-size:clamp(28px,4vw,42px);font-weight:900;letter-spacing:.01em;line-height:1.2}
+.hero p.sub{margin-top:12px;color:#d6d3d1;font-size:15px;max-width:760px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.hero .meta span{font-size:12.5px;color:#e7e5e4;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;backdrop-filter:blur(4px)}
+.hero .meta b{color:#fcd34d;font-weight:600}
+
+/* ===== 导航 ===== */
+.nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+.nav button{
+  appearance:none;border:0;background:transparent;cursor:pointer;white-space:nowrap;
+  font-family:inherit;font-size:14.5px;font-weight:500;color:var(--muted);
+  padding:9px 16px;border-radius:10px;transition:.18s;display:flex;align-items:center;gap:7px;
+}
+.nav button .ico{font-size:15px}
+.nav button:hover{color:var(--coal-900);background:#f5f5f4}
+.nav button.active{color:#fff;background:var(--coal-900);box-shadow:var(--shadow)}
+.nav button.active .ico{color:var(--amber)}
+
+main{padding:30px 0 60px}
+.view{display:none;animation:fade .35s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:6px 0 18px;flex-wrap:wrap}
+.sec-head h2{font-size:21px;font-weight:800;letter-spacing:.01em}
+.sec-head .desc{font-size:13.5px;color:var(--muted);margin-top:4px}
+
+/* ===== 卡片 / KPI ===== */
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px}
+.kpi .label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.kpi .label .tag-dot{width:7px;height:7px;border-radius:2px;background:var(--amber)}
+.kpi .value{font-size:32px;font-weight:900;margin-top:10px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.kpi .value .unit{font-size:14px;font-weight:500;color:var(--muted);margin-left:5px}
+.kpi .foot{margin-top:9px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:12.5px;padding:3px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.badge.down{color:var(--down);background:var(--down-bg)}
+.badge.up{color:var(--up);background:var(--up-bg)}
+.badge.flat{color:var(--coal-700);background:#f5f5f4}
+.kpi.accent{background:linear-gradient(150deg,#1c1917,#292524);border-color:#0c0a09;color:#fafaf9}
+.kpi.accent .label{color:#d6d3d1}.kpi.accent .value .unit{color:#a8a29e}.kpi.accent .foot{color:#a8a29e}
+
+.chart-grid{display:grid;gap:16px;margin-top:16px}
+.chart-grid.two{grid-template-columns:1fr 1fr}
+.chart-card h3{font-size:15.5px;font-weight:700;margin-bottom:2px}
+.chart-card .cap{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.chart{width:100%;height:360px}
+.chart.tall{height:440px}
+
+.insights{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.insight{background:var(--amber-50);border:1px solid #fde68a;border-radius:14px;padding:16px 18px}
+.insight h4{font-size:13.5px;color:var(--amber-600);font-weight:800;margin-bottom:7px;display:flex;gap:7px;align-items:center}
+.insight p{font-size:13.5px;color:#57534e}
+.insight b{color:var(--coal-900)}
+
+/* ===== 切换按钮 ===== */
+.seg{display:inline-flex;background:#f5f5f4;border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+.seg button{appearance:none;border:0;background:transparent;font-family:inherit;font-size:13.5px;font-weight:600;color:var(--muted);padding:7px 15px;border-radius:8px;cursor:pointer;transition:.16s}
+.seg button.active{background:#fff;color:var(--coal-900);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+
+.mini-kpis{grid-template-columns:repeat(4,1fr);margin-bottom:16px}
+.mini{padding:16px 18px}
+.mini .name{font-size:13px;color:var(--muted);font-weight:600}
+.mini .num{font-size:24px;font-weight:900;margin-top:6px;font-variant-numeric:tabular-nums}
+.mini .num .u{font-size:12.5px;color:var(--muted);font-weight:500}
+.mini .yoy{margin-top:6px;font-size:12.5px;font-weight:700}
+
+/* ===== 表格 ===== */
+.table-card{padding:0;overflow:hidden}
+.table-head{padding:18px 22px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.table-head h3{font-size:15.5px;font-weight:700}
+.table-scroll{overflow-x:auto;max-height:560px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}
+thead th{
+  position:sticky;top:0;background:#fafaf9;color:var(--muted);font-weight:700;font-size:12.5px;
+  text-align:right;padding:11px 18px;border-bottom:1px solid var(--line-strong);white-space:nowrap;cursor:pointer;user-select:none;
+}
+thead th:first-child{text-align:left}
+thead th:hover{color:var(--coal-900)}
+thead th .arrow{font-size:10px;color:var(--amber-600);margin-left:3px}
+tbody td{padding:11px 18px;border-bottom:1px solid #f0eeec;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody td:first-child{text-align:left;font-weight:600}
+tbody tr:hover{background:#fafaf9}
+tbody tr:last-child td{border-bottom:0}
+.rank{display:inline-flex;width:22px;height:22px;border-radius:7px;background:#f5f5f4;color:var(--muted);font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:9px}
+tr.top3 .rank{background:var(--coal-900);color:var(--amber)}
+.yoy-pill{font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:999px}
+.yoy-pill.down{color:var(--down);background:var(--down-bg)}
+.yoy-pill.up{color:var(--up);background:var(--up-bg)}
+.yoy-pill.flat{color:var(--coal-700);background:#f5f5f4}
+
+/* ===== 企业 ===== */
+.co-grid{grid-template-columns:repeat(4,1fr)}
+.co{display:flex;flex-direction:column;gap:8px}
+.co .co-name{font-size:16px;font-weight:800}
+.co .co-code{font-size:11.5px;color:var(--muted-2);letter-spacing:.03em}
+.co .co-out{font-size:27px;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums}
+.co .co-out .u{font-size:13px;color:var(--muted);font-weight:500}
+.co .co-note{font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line-strong);padding-top:10px;margin-top:auto}
+.co .metric{font-size:11.5px;color:var(--amber-600);background:var(--amber-50);border:1px solid #fde68a;align-self:flex-start;padding:2px 9px;border-radius:999px;font-weight:700}
+
+/* ===== 上传 ===== */
+.upload-zone{
+  border:2px dashed var(--line-strong);border-radius:var(--radius);background:#fafaf9;
+  padding:34px 24px;text-align:center;transition:.2s;cursor:pointer;
+}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--amber);background:var(--amber-50)}
+.upload-zone .uz-ico{font-size:38px;line-height:1;margin-bottom:12px}
+.upload-zone h3{font-size:16px;font-weight:800}
+.upload-zone p{font-size:13px;color:var(--muted);margin-top:6px}
+.upload-zone .btns{margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--coal-900);background:var(--coal-900);color:#fff;font-family:inherit;font-size:13.5px;font-weight:600;padding:9px 18px;border-radius:10px;cursor:pointer;transition:.16s}
+.btn:hover{background:#000}
+.btn.ghost{background:#fff;color:var(--coal-900);border-color:var(--line-strong)}
+.btn.ghost:hover{border-color:var(--coal-900);background:#fafaf9}
+.btn.danger{background:#fff;color:var(--down);border-color:#fecaca}
+.btn.danger:hover{background:var(--down-bg)}
+.btn.sm{padding:6px 12px;font-size:12.5px}
+
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 0}
+.search{flex:1;min-width:220px;position:relative}
+.search input{width:100%;font-family:inherit;font-size:13.5px;padding:10px 14px 10px 38px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;outline:none}
+.search input:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,.15)}
+.search::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.55}
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty .big{font-size:42px;margin-bottom:10px;opacity:.5}
+.custom-summary{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.custom-summary b{color:var(--coal-900);font-size:16px;font-weight:800;margin-left:5px}
+.del-row{color:var(--down);cursor:pointer;font-size:12.5px;background:none;border:0;font-family:inherit}
+.del-row:hover{text-decoration:underline}
+
+/* ===== 说明 ===== */
+.doc-grid{grid-template-columns:1.4fr 1fr}
+.doc h3{font-size:15.5px;font-weight:800;margin:18px 0 8px}
+.doc h3:first-child{margin-top:0}
+.doc p,.doc li{font-size:13.5px;color:#44403c}
+.doc ul{padding-left:20px;display:grid;gap:6px}
+.src-list{display:grid;gap:10px;margin-top:8px}
+.src-item{display:flex;gap:11px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fafaf9;font-size:13px}
+.src-item .si-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);margin-top:8px;flex:none}
+.src-item b{display:block;color:var(--coal-900)}
+.src-item span{color:var(--muted);font-size:12.5px;word-break:break-all}
+.notice{background:var(--blue-bg);border:1px solid #bfdbfe;border-radius:12px;padding:14px 16px;font-size:13px;color:#1e3a8a;margin-top:14px}
+.update-steps{counter-reset:s;display:grid;gap:10px;margin-top:8px}
+.update-steps .step{display:flex;gap:12px;font-size:13px;color:#44403c}
+.update-steps .step::before{counter-increment:s;content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--coal-900);color:var(--amber);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:12.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+
+@media(max-width:980px){
+  .kpis,.mini-kpis,.co-grid,.insights{grid-template-columns:repeat(2,1fr)}
+  .chart-grid.two,.doc-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .wrap{padding:0 15px}
+  .kpis,.mini-kpis,.co-grid,.insights{grid-template-columns:1fr}
+  .hero{padding:34px 0 40px}
+  .kpi .value{font-size:27px}
+  .chart{height:320px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部 ===== -->
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow"><span class="dot"></span>COAL OUTPUT DASHBOARD · 公开数据汇总</div>
+    <h1>煤矿实时查看工具</h1>
+    <p class="sub">汇总全国规模以上工业原煤产量、主产省份对比与重点煤企产量，支持导入企业 / 煤矿明细，数据均可追溯至官方披露。</p>
+    <div class="meta">
+      <span>最新数据期：<b>2026 年 11 月</b></span>
+      <span>发布时间：<b>2026-12-15</b></span>
+      <span>口径：<b>规模以上工业（年主营收入 ≥ 2000 万元）</b></span>
+      <span>整理日期：<b id="today"></b></span>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 导航 ===== -->
+<nav class="nav">
+  <div class="wrap">
+    <button class="active" data-view="overview"><span class="ico">📊</span>全国总览</button>
+    <button data-view="province"><span class="ico">🗺️</span>分省对比</button>
+    <button data-view="company"><span class="ico">🏭</span>重点煤企</button>
+    <button data-view="mine"><span class="ico">⛏️</span>企业/煤矿明细</button>
+    <button data-view="about"><span class="ico">📎</span>口径与更新</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ========== 视图：全国总览 ========== -->
+  <section class="view active" id="view-overview">
+    <div class="sec-head">
+      <div>
+        <h2>全国产量核心指标</h2>
+        <div class="desc">当月值、日均产量与累计值，同比按国家统计局同口径计算</div>
+      </div>
+    </div>
+
+    <div class="grid kpis">
+      <div class="card kpi accent">
+        <div class="label"><span class="tag-dot"></span>11 月原煤产量</div>
+        <div class="value">3.96<span class="unit">亿吨</span></div>
+        <div class="foot"><span class="badge down">▼ 7.7%</span><span>同比 · 统计局公报约数 4.0 亿吨</span></div>
+      </div>
+      <div class="card kpi">
+        <div class="label"><span class="tag-dot"></span>11 月日均产量</div>
+        <div class="value">1321<span class="unit">万吨</span></div>
+        <div class="foot"><span>环比 10 月日均增加约 79 万吨</span></div>
+      </div>
+      <div class="card kpi">
+        <div class="label"><span class="tag-dot"></span>1—11 月累计产量</div>
+        <div class="value">42.23<span class="unit">亿吨</span></div>
+        <div class="foot"><span class="badge down">▼ 4.2%</span><span>累计同比（精确值 422266 万吨）</span></div>
+      </div>
+      <div class="card kpi">
+        <div class="label"><span class="tag-dot"></span>2025 全年产量</div>
+        <div class="value">48.32<span class="unit">亿吨</span></div>
+        <div class="foot"><span class="badge up">▲ 1.2%</span><span>2025 年累计 483178 万吨</span></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="card chart-card">
+        <h3>月度原煤产量与当月同比</h3>
+        <div class="cap">柱：当月产量（亿吨）；线：当月同比（%）。每年 1—2 月统计局合并发布，柱体为两月合计。</div>
+        <div class="chart tall" id="chart-monthly"></div>
+      </div>
+    </div>
+
+    <div class="chart-grid two">
+      <div class="card chart-card">
+        <h3>累计产量：2025 vs 2026</h3>
+        <div class="cap">各年 1—N 月累计原煤产量（亿吨），2026 年截至 11 月</div>
+        <div class="chart" id="chart-cum"></div>
+      </div>
+      <div class="card chart-card">
+        <h3>累计同比增速走势</h3>
+        <div class="cap">2026 年各累计期原煤产量同比（%），年初基本持平后持续走低</div>
+        <div class="chart" id="chart-cumyoy"></div>
+      </div>
+    </div>
+
+    <div class="insights">
+      <div class="insight">
+        <h4>⚠️ 年中后降幅加深</h4>
+        <p>2026 年 3—5 月当月同比在 <b>0% 附近</b>，6 月起降至 <b>-9.7%</b>，7 月触底 <b>-10.1%</b>；11 月同比 <b>-7.7%</b>，较 10 月的 -5.8% 有所反复。</p>
+      </div>
+      <div class="insight">
+        <h4>🏔️ 山西是主要减量来源</h4>
+        <p>2026 年 1—10 月山西产量 <b>9.17 亿吨、同比 -15.6%</b>；同期内蒙古约 10.94 亿吨（+4.2%）、陕西 6.81 亿吨（+3.6%），形成对冲。</p>
+      </div>
+      <div class="insight">
+        <h4>🧱 产能高度集中</h4>
+        <p>2025 年晋、蒙、陕、新四省区合计约 <b>39.48 亿吨</b>，占全国 <b>81.7%</b>，延续“晋陕蒙新核心引领”格局。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 视图：分省 ========== -->
+  <section class="view" id="view-province">
+    <div class="sec-head">
+      <div>
+        <h2>分省份产量对比</h2>
+        <div class="desc">主产省区月度 / 年度规模以上原煤产量，点击表头可排序</div>
+      </div>
+      <div class="seg" id="prov-seg">
+        <button class="active" data-ds="m202611">2026 年 11 月当月</button>
+        <button data-ds="y2025">2025 全年</button>
+      </div>
+    </div>
+
+    <div class="grid mini-kpis">
+      <div class="card mini">
+        <div class="name">内蒙古 · 1—10月</div>
+        <div class="num">10.94<span class="u"> 亿吨</span></div>
+        <div class="yoy"><span class="badge up">▲ 4.2%</span></div>
+      </div>
+      <div class="card mini">
+        <div class="name">山西 · 1—10月</div>
+        <div class="num">9.17<span class="u"> 亿吨</span></div>
+        <div class="yoy"><span class="badge down">▼ 15.6%</span></div>
+      </div>
+      <div class="card mini">
+        <div class="name">陕西 · 1—10月</div>
+        <div class="num">6.81<span class="u"> 亿吨</span></div>
+        <div class="yoy"><span class="badge up">▲ 3.6%</span></div>
+      </div>
+      <div class="card mini">
+        <div class="name">新疆 · 1—10月</div>
+        <div class="num">4.34<span class="u"> 亿吨</span></div>
+        <div class="yoy"><span class="badge down">▼ 3.5%</span></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="card chart-card">
+        <h3 id="prov-chart-title">2026 年 11 月分省原煤产量 Top 15</h3>
+        <div class="cap" id="prov-chart-cap">单位：万吨；颜色区分当月同比增减</div>
+        <div class="chart tall" id="chart-prov"></div>
+      </div>
+    </div>
+
+    <div class="card table-card" style="margin-top:16px">
+      <div class="table-head">
+        <h3 id="prov-table-title">分省产量明细</h3>
+        <span style="font-size:12.5px;color:var(--muted)" id="prov-table-count"></span>
+      </div>
+      <div class="table-scroll">
+        <table id="prov-table">
+          <thead><tr id="prov-thead"></tr></thead>
+          <tbody id="prov-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 视图：重点企业 ========== -->
+  <section class="view" id="view-company">
+    <div class="sec-head">
+      <div>
+        <h2>重点上市煤企产量（2025 年报）</h2>
+        <div class="desc">企业披露的商品煤 / 自产煤产量，口径与“原煤产量”不同，跨公司比较需谨慎</div>
+      </div>
+    </div>
+
+    <div class="grid co-grid" id="co-cards"></div>
+
+    <div class="chart-grid two" style="margin-top:16px">
+      <div class="card chart-card">
+        <h3>四家煤企 2025 年产量对比</h3>
+        <div class="cap">单位：万吨；均为企业年报披露的商品煤 / 自产煤口径</div>
+        <div class="chart" id="chart-co"></div>
+      </div>
+      <div class="card chart-card">
+        <h3>中国神华产量结构（按矿区，百万吨）</h3>
+        <div class="cap">2025 年商品煤产量 332.1 百万吨，同比 -1.7%</div>
+        <div class="chart" id="chart-shenhua"></div>
+      </div>
+    </div>
+
+    <div class="notice">
+      <b>关于“分企业 / 煤矿明细”：</b> 除上市公司定期报告外，单个煤矿的逐月产量通常属于企业内部经营数据，并无全国统一公开明细。若你有集团 / 煤矿台账（Excel 或 CSV），可在
+      <a href="javascript:void(0)" id="goto-mine">「企业/煤矿明细」</a> 页签上传，数据仅保存在当前浏览器本地，不会上传服务器。
+    </div>
+  </section>
+
+  <!-- ========== 视图：自定义明细 ========== -->
+  <section class="view" id="view-mine">
+    <div class="sec-head">
+      <div>
+        <h2>企业 / 煤矿明细导入</h2>
+        <div class="desc">上传你自己的产量台账，自动汇总、搜索与排序；数据保存在本机浏览器</div>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="drop-zone">
+      <div class="uz-ico">📄</div>
+      <h3>点击选择或拖拽 CSV / Excel 文件到此处</h3>
+      <p>建议使用模板列：统计期、企业名称、煤矿名称、省份、产量(万吨)、同比(%)、备注</p>
+      <div class="btns">
+        <button class="btn" id="pick-file">选择文件</button>
+        <button class="btn ghost" id="download-tpl">下载 CSV 模板</button>
+      </div>
+      <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none">
+    </div>
+
+    <div class="card" style="margin-top:16px" id="custom-panel" hidden>
+      <div class="table-head" style="padding-bottom:6px">
+        <div>
+          <h3>已导入明细</h3>
+          <div class="custom-summary" style="margin-top:8px">
+            <span>记录数<b id="cs-count">0</b></span>
+            <span>产量合计<b id="cs-total">0</b>万吨</span>
+            <span id="cs-period"></span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost sm" id="export-csv">导出当前数据</button>
+          <button class="btn danger sm" id="clear-all">清空</button>
+        </div>
+      </div>
+      <div class="toolbar" style="padding:0 22px 14px">
+        <div class="search"><input id="mine-search" placeholder="搜索企业、煤矿或省份…"></div>
+      </div>
+      <div class="chart-grid" style="padding:0 22px 8px">
+        <div class="chart" id="chart-custom" style="height:320px"></div>
+      </div>
+      <div class="table-scroll" style="max-height:520px">
+        <table id="mine-table">
+          <thead><tr>
+            <th>统计期</th><th>企业名称</th><th>煤矿名称</th><th>省份</th>
+            <th style="text-align:right">产量(万吨)</th><th style="text-align:right">同比</th><th>备注</th><th></th>
+          </tr></thead>
+          <tbody id="mine-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px" id="custom-empty">
+      <div class="empty">
+        <div class="big">⛏️</div>
+        <p style="font-weight:600;color:var(--coal-800)">还没有导入明细</p>
+        <p style="font-size:13px;margin-top:4px">下载模板填写后上传，或先导入一份示例数据体验效果。</p>
+        <div class="btns" style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn ghost" id="load-demo">载入示例数据</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 视图：口径与更新 ========== -->
+  <section class="view" id="view-about">
+    <div class="sec-head">
+      <div>
+        <h2>数据口径、来源与自动更新</h2>
+        <div class="desc">所有数字均可追溯至官方发布或上市公司公告</div>
+      </div>
+    </div>
+
+    <div class="grid doc-grid">
+      <div class="card doc">
+        <h3>📐 统计口径</h3>
+        <ul>
+          <li><b>规模以上工业原煤产量</b>：统计范围为年主营业务收入 2000 万元及以上的工业企业；规上企业范围每年变化，同比增速按本期统计范围同口径计算。</li>
+          <li><b>1—2 月合并发布</b>：受春节因素影响，国家统计局通常不单独发布 1 月、2 月数据，本看板趋势图中该柱体为两月合计，同比为累计同比。</li>
+          <li><b>原煤 vs 商品煤</b>：全国及分省数据为“原煤产量”；煤企年报多披露“商品煤产量 / 自产煤产量”，二者经过洗选等环节，口径不同，不可直接相加或等同。</li>
+          <li><b>分省数据</b>：天津、上海等基本无规模以上原煤产量；2025 年已列示 23 个产煤省区，合计与全国值相差不足 1 万吨（四舍五入误差）。</li>
+        </ul>
+
+        <h3>🔄 更新频率</h3>
+        <p>国家统计局一般在每月 <b>15 日前后</b>发布上月《能源生产情况》；分省产量略晚，季度 / 年度分地区数据随统计公报和年鉴发布。本页当前为整理版静态数据，后续可配置自动抓取更新。</p>
+
+        <h3>🤖 可配置的自动更新方式</h3>
+        <div class="update-steps">
+          <div class="step"><div><b>定时抓取脚本</b>：每月统计局发布后自动解析最新公报与分省数据，更新本页数据文件并重新发布。</div></div>
+          <div class="step"><div><b>运行位置三选一</b>：GitHub Actions（免费、需 GitHub 授权）／云主机定时任务／本机 Windows 计划任务（依赖电脑开机与发布登录态）。</div></div>
+          <div class="step"><div><b>企业明细</b>：上市公司季度产量公告可纳入抓取清单；非公开煤矿明细仍需自行上传或对接付费数据库（Wind / CCTD 等）。</div></div>
+        </div>
+
+        <div class="notice">
+          本看板仅用于信息汇总与可视化，不构成投资建议；如官方后续修订数据，以国家统计局最新发布为准。
+        </div>
+      </div>
+
+      <div class="card doc">
+        <h3>🔗 主要数据来源</h3>
+        <div class="src-list">
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>国家统计局 · 2026年11月份能源生产情况</b>
+            <span><a href="https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966079.html" target="_blank" rel="noopener">stats.gov.cn/sj/zxfb/202612/t20261215_1966079.html</a></span>
+          </div></div>
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>国家统计局 · 历年能源生产情况 / 分地区原煤产量</b>
+            <span><a href="https://www.stats.gov.cn/" target="_blank" rel="noopener">stats.gov.cn</a>（分省月度、年度数据经中经数据聚合校验）</span>
+          </div></div>
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>中国神华 2025 年度报告</b>
+            <span><a href="http://www.csec.com/" target="_blank" rel="noopener">中国神华能源股份有限公司</a> · 商品煤产量 332.1 百万吨</span>
+          </div></div>
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>陕西煤业 2025 年年度报告摘要</b>
+            <span><a href="http://www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-25/601225_20260425_Y851.pdf" target="_blank" rel="noopener">上交所公告 601225</a> · 17488.90 万吨</span>
+          </div></div>
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>中煤能源 2025 年年度报告</b>
+            <span><a href="https://www.chinacoalenergy.com/" target="_blank" rel="noopener">中国中煤能源股份有限公司</a> · 13510 万吨</span>
+          </div></div>
+          <div class="src-item"><span class="si-dot"></span><div>
+            <b>兖矿能源 2025 年年度报告</b>
+            <span><a href="https://static.cninfo.com.cn/finalpage/2026-03-28/1225048701.PDF" target="_blank" rel="noopener">巨潮资讯公告</a> · 商品煤约 1.82 亿吨</span>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>煤矿实时查看工具 · 数据整理截至 2026-12-19</span>
+    <span>公开数据汇总 · 不构成投资建议</span>
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+ * 数据区（单位：万吨；同比单位：%）
+ * ============================================================ */
+
+// 全国月度：每年 1-2 月为合并累计值，combined=true
+const NATIONAL_MONTHLY = [
+  {label:"2025年1-2月", output:76532.8, yoy:7.7, combined:true},
+  {label:"2025年3月",   output:44058.2, yoy:9.6},
+  {label:"2025年4月",   output:38930.6, yoy:3.8},
+  {label:"2025年5月",   output:40328.45,yoy:4.2},
+  {label:"2025年6月",   output:42107.4, yoy:3.0},
+  {label:"2025年7月",   output:38098.7, yoy:-3.8},
+  {label:"2025年8月",   output:39049.7, yoy:-3.2},
+  {label:"2025年9月",   output:41150.5, yoy:-1.8},
+  {label:"2025年10月",  output:40675.0, yoy:-2.3},
+  {label:"2025年11月",  output:42679.3, yoy:-0.5},
+  {label:"2025年12月",  output:43703.49,yoy:-1.0},
+  {label:"2026年1-2月", output:76288.6, yoy:-0.3, combined:true},
+  {label:"2026年3月",   output:44061.7, yoy:0.03},
+  {label:"2026年4月",   output:38562.6, yoy:-1.0},
+  {label:"2026年5月",   output:39722.4, yoy:-1.7},
+  {label:"2026年6月",   output:38088.4, yoy:-9.7},
+  {label:"2026年7月",   output:34320.6, yoy:-10.1},
+  {label:"2026年8月",   output:36182.3, yoy:-7.7},
+  {label:"2026年9月",   output:38513.3, yoy:-6.8},
+  {label:"2026年10月",  output:38493.57,yoy:-5.83},
+  {label:"2026年11月",  output:39626.1, yoy:-7.69}
+];
+
+// 累计对比（亿吨），x 轴为累计期
+const CUM_LABELS = ["1-2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+const CUM_2025 = [7.6533,12.0260,15.8474,19.8537,24.0456,27.7923,31.6517,35.7017,39.7319,44.0165,48.3178];
+const CUM_2026 = [7.6289,12.0336,15.8391,19.8043,23.6508,27.0158,30.6443,34.4905,38.2942,42.2266,null];
+const CUM_YOY_2026 = [-0.3,0.1,-0.1,-0.3,-1.7,-2.9,-3.3,-3.5,-3.78,-4.24,null];
+
+// 2025 全年分省（万吨）
+const PROV_2025 = [
+  {n:"山西",v:130454.5},{n:"内蒙古",v:128639.8},{n:"陕西",v:80461.7},
+  {n:"新疆",v:55288.6},{n:"贵州",v:15270.9},{n:"河南",v:10551.0},
+  {n:"宁夏",v:10281.1},{n:"安徽",v:10224.7},{n:"山东",v:8822.9},
+  {n:"云南",v:7094.2},{n:"甘肃",v:6599.5},{n:"黑龙江",v:6329.0},
+  {n:"河北",v:4240.3},{n:"辽宁",v:2952.1},{n:"四川",v:1881.8},
+  {n:"湖南",v:854.8},{n:"江苏",v:840.9},{n:"吉林",v:815.9},
+  {n:"青海",v:732.1},{n:"福建",v:431.0},{n:"广西",v:263.4},
+  {n:"江西",v:77.9},{n:"湖北",v:70.2}
+];
+
+// 2026 年 11 月当月分省（万吨）及同比（%）
+const PROV_202611 = [
+  {n:"内蒙古",v:11429.7,yoy:-1.0},{n:"山西",v:8551.4,yoy:-23.6},
+  {n:"陕西",v:7313.4,yoy:0.2},{n:"新疆",v:4812.6,yoy:-6.4},
+  {n:"贵州",v:1490.7,yoy:-2.6},{n:"安徽",v:890.7,yoy:2.4},
+  {n:"河南",v:884.2,yoy:0.7},{n:"宁夏",v:837.5,yoy:-4.1},
+  {n:"山东",v:772.6,yoy:0.7},{n:"云南",v:659.6,yoy:4.8},
+  {n:"甘肃",v:517.8,yoy:-9.0},{n:"黑龙江",v:502.2,yoy:-7.8},
+  {n:"河北",v:378.6,yoy:0.6},{n:"辽宁",v:210.2,yoy:-15.5},
+  {n:"四川",v:143.2,yoy:-6.3},{n:"吉林",v:56.9,yoy:-6.2},
+  {n:"青海",v:59.0,yoy:-11.5},{n:"江苏",v:39.4,yoy:-22.1},
+  {n:"湖南",v:32.0,yoy:-54.9},{n:"广西",v:19.1,yoy:-11.4},
+  {n:"福建",v:18.8,yoy:-32.6},{n:"江西",v:6.3,yoy:-17.2}
+];
+
+// 重点煤企 2025
+const COMPANIES = [
+  {name:"中国神华",code:"601088.SH / 01088.HK",output:33210,yoy:-1.7,metric:"商品煤产量",
+   note:"神东 189.0、准格尔 73.3、宝日希勒 30.4、胜利 26.8、大雁 11.3、包头 1.3 百万吨。"},
+  {name:"兖矿能源",code:"600188.SH / 01171.HK",output:18239.8,yoy:10.3,metric:"自产煤产量",
+   note:"商品煤约 1.82 亿吨创历史新高；并购西北矿业贡献 3381 万吨，陕蒙基地 4666 万吨。"},
+  {name:"陕西煤业",code:"601225.SH",output:17488.9,yoy:2.58,metric:"商品煤产量",
+   note:"陕北矿区 11359.3、彬黄矿区 5338.8、渭北矿区 790.8 万吨。"},
+  {name:"中煤能源",code:"601898.SH / 01898.HK",output:13510,yoy:-1.8,metric:"商品煤产量",
+   note:"2025 年商品煤产量 13510 万吨，同比减少 247 万吨。"}
+];
+
+const SHENHUA_MINES = [
+  {n:"神东矿区",v:189.0},{n:"准格尔矿区",v:73.3},{n:"宝日希勒矿区",v:30.4},
+  {n:"胜利矿区",v:26.8},{n:"大雁矿区",v:11.3},{n:"包头矿区",v:1.3}
+];
+
+/* ============================================================
+ * 通用
+ * ============================================================ */
+document.getElementById("today").textContent = new Date().toISOString().slice(0,10);
+
+const COLOR = {
+  coal:"#292524", amber:"#f59e0b", amberDeep:"#d97706",
+  blue:"#2563eb", blueSoft:"#93c5fd", green:"#15803d", red:"#dc2626",
+  grid:"#e7e5e4", muted:"#78716c"
+};
+const fmt = (x,d=1)=> (x==null?"—":Number(x).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d}));
+const yoyClass = v => v>0.05 ? "up" : (v<-0.05 ? "down" : "flat");
+const yoyText = v => (v>0?"▲ ":v<0?"▼ ":"") + Math.abs(v).toFixed(1) + "%";
+
+const charts = {};
+function getChart(id){
+  if(charts[id]) return charts[id];
+  const el = document.getElementById(id);
+  if(!el || typeof echarts==="undefined") return null;
+  charts[id] = echarts.init(el,null,{renderer:"canvas"});
+  return charts[id];
+}
+window.addEventListener("resize",()=>{Object.values(charts).forEach(c=>c&&c.resize());});
+
+/* ============================================================
+ * Tab 切换
+ * ============================================================ */
+const navBtns = document.querySelectorAll(".nav button");
+navBtns.forEach(btn=>btn.addEventListener("click",()=>switchView(btn.dataset.view)));
+document.getElementById("goto-mine").addEventListener("click",()=>switchView("mine"));
+function switchView(name){
+  navBtns.forEach(b=>b.classList.toggle("active",b.dataset.view===name));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
+  requestAnimationFrame(()=>setTimeout(()=>Object.values(charts).forEach(c=>c&&c.resize()),60));
+  if(name==="mine") renderCustom();
+}
+
+/* ============================================================
+ * 全国趋势图
+ * ============================================================ */
+function renderMonthly(){
+  const c = getChart("chart-monthly"); if(!c) return;
+  const labels = NATIONAL_MONTHLY.map(d=>d.label.replace("2025年","").replace("2026年",""));
+  c.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"cross"},
+      formatter:ps=>{
+        const i=ps[0].dataIndex, d=NATIONAL_MONTHLY[i];
+        return `<b>${d.label}</b>${d.combined?"（1—2月合计）":""}<br/>
+          产量：${fmt(d.output/10000,2)} 亿吨<br/>
+          同比：<b style="color:${d.yoy<0?COLOR.red:COLOR.green}">${yoyText(d.yoy)}</b>`;
+      }},
+    legend:{data:["原煤产量","当月同比"],top:0,textStyle:{color:COLOR.muted,fontSize:12}},
+    grid:{left:54,right:54,top:42,bottom:64},
+    xAxis:{type:"category",data:labels,axisLabel:{color:COLOR.muted,fontSize:11,rotate:42},
+      axisLine:{lineStyle:{color:COLOR.grid}},axisTick:{show:false}},
+    yAxis:[
+      {type:"value",name:"亿吨",nameTextStyle:{color:COLOR.muted},axisLabel:{color:COLOR.muted},
+       splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+      {type:"value",name:"同比 %",nameTextStyle:{color:COLOR.muted},axisLabel:{color:COLOR.muted,formatter:"{value}%"},
+       splitLine:{show:false}}
+    ],
+    series:[
+      {name:"原煤产量",type:"bar",data:NATIONAL_MONTHLY.map(d=>({
+          value:+(d.output/10000).toFixed(3),
+          itemStyle:{color:d.combined?COLOR.amberDeep:COLOR.coal,borderRadius:[4,4,0,0]}
+        })),barMaxWidth:30},
+      {name:"当月同比",type:"line",yAxisIndex:1,smooth:.25,symbol:"circle",symbolSize:7,
+       lineStyle:{width:2.6,color:COLOR.amber},itemStyle:{color:COLOR.amber},
+       data:NATIONAL_MONTHLY.map(d=>+d.yoy.toFixed(2)),
+       markLine:{silent:true,symbol:"none",lineStyle:{color:COLOR.muted,type:"dashed",width:1},
+         data:[{yAxis:0}],label:{show:false}}}
+    ]
+  });
+}
+
+function renderCum(){
+  const c = getChart("chart-cum"); if(!c) return;
+  c.setOption({
+    tooltip:{trigger:"axis",valueFormatter:v=>v==null?"—":v+" 亿吨"},
+    legend:{top:0,textStyle:{color:COLOR.muted,fontSize:12}},
+    grid:{left:52,right:20,top:42,bottom:34},
+    xAxis:{type:"category",data:CUM_LABELS,axisLabel:{color:COLOR.muted},axisLine:{lineStyle:{color:COLOR.grid}},axisTick:{show:false}},
+    yAxis:{type:"value",name:"亿吨",nameTextStyle:{color:COLOR.muted},axisLabel:{color:COLOR.muted},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+    series:[
+      {name:"2025累计",type:"line",smooth:.25,data:CUM_2025,lineStyle:{width:2.4,color:COLOR.blueSoft},itemStyle:{color:COLOR.blueSoft},
+       areaStyle:{color:"rgba(147,197,253,.18)"},symbol:"circle",symbolSize:6},
+      {name:"2026累计",type:"line",smooth:.25,data:CUM_2026,lineStyle:{width:3,color:COLOR.coal},itemStyle:{color:COLOR.coal},
+       areaStyle:{color:"rgba(41,37,36,.10)"},symbol:"circle",symbolSize:7}
+    ]
+  });
+}
+
+function renderCumYoy(){
+  const c = getChart("chart-cumyoy"); if(!c) return;
+  c.setOption({
+    tooltip:{trigger:"axis",valueFormatter:v=>v==null?"—":v+"%"},
+    grid:{left:48,right:20,top:30,bottom:34},
+    xAxis:{type:"category",data:CUM_LABELS,axisLabel:{color:COLOR.muted},axisLine:{lineStyle:{color:COLOR.grid}},axisTick:{show:false}},
+    yAxis:{type:"value",axisLabel:{color:COLOR.muted,formatter:"{value}%"},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+    series:[{
+      type:"bar",data:CUM_YOY_2026.map(v=>({value:v,itemStyle:{color:v==null?COLOR.grid:(v<0?COLOR.red:COLOR.green),borderRadius:[4,4,0,0]}})),
+      barMaxWidth:34,
+      label:{show:true,position:"top",fontSize:11,color:COLOR.muted,formatter:p=>p.value==null?"":p.value+"%"},
+      markLine:{silent:true,symbol:"none",lineStyle:{color:COLOR.muted,type:"dashed"},data:[{yAxis:0}],label:{show:false}}
+    }]
+  });
+}
+
+/* ============================================================
+ * 分省
+ * ============================================================ */
+let provDs = "m202611";
+let provSort = {key:"v",dir:"desc"};
+
+function provData(){ return provDs==="y2025" ? PROV_2025 : PROV_202611; }
+
+function renderProv(){
+  const data = provData();
+  const isM = provDs==="m202611";
+  document.getElementById("prov-chart-title").textContent =
+    isM ? "2026 年 11 月分省原煤产量 Top 15" : "2025 全年分省原煤产量 Top 15";
+  document.getElementById("prov-chart-cap").textContent =
+    isM ? "单位：万吨；柱色：同比增长为绿、下降为红" : "单位：万吨；2025 全年累计规模以上原煤产量";
+  document.getElementById("prov-table-title").textContent =
+    isM ? "2026 年 11 月分省产量明细" : "2025 全年分省产量明细";
+
+  const top = [...data].sort((a,b)=>b.v-a.v).slice(0,15).reverse();
+  const c = getChart("chart-prov");
+  if(c){
+    c.setOption({
+      tooltip:{trigger:"axis",axisPointer:{type:"shadow"},
+        formatter:ps=>{const d=top[ps[0].dataIndex];
+          return `<b>${d.n}</b><br/>产量：${fmt(d.v,1)} 万吨`+
+            (d.yoy!=null?`<br/>同比：<b style="color:${d.yoy<0?COLOR.red:COLOR.green}">${yoyText(d.yoy)}</b>`:"");}},
+      grid:{left:70,right:60,top:16,bottom:30},
+      xAxis:{type:"value",axisLabel:{color:COLOR.muted},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+      yAxis:{type:"category",data:top.map(d=>d.n),axisLabel:{color:COLOR.coal,fontSize:12.5,fontWeight:600},
+        axisLine:{lineStyle:{color:COLOR.grid}},axisTick:{show:false}},
+      series:[{
+        type:"bar",barMaxWidth:18,
+        data:top.map(d=>({value:+d.v.toFixed(1),
+          itemStyle:{borderRadius:[0,5,5,0],
+            color:!isM?COLOR.coal:(d.yoy<0?"#f87171":(d.yoy>0?"#4ade80":COLOR.amber))}})),
+        label:{show:true,position:"right",fontSize:11,color:COLOR.muted,formatter:p=>fmt(p.value,0)}
+      }]
+    },true);
+  }
+
+  const thead = document.getElementById("prov-thead");
+  thead.innerHTML = isM
+    ? `<th data-k="n">省份</th><th data-k="v">产量(万吨)<span class="arrow"></span></th><th data-k="yoy">同比<span class="arrow"></span></th>`
+    : `<th data-k="n">省份</th><th data-k="v">产量(万吨)<span class="arrow"></span></th><th>占全国比重</th>`;
+  thead.querySelectorAll("th[data-k]").forEach(th=>{
+    th.addEventListener("click",()=>{
+      const k=th.dataset.k;
+      if(provSort.key===k) provSort.dir = provSort.dir==="asc"?"desc":"asc";
+      else {provSort.key=k; provSort.dir = k==="n"?"asc":"desc";}
+      renderProvTable();
+    });
+  });
+  renderProvTable();
+}
+
+function renderProvTable(){
+  const isM = provDs==="m202611";
+  const national = isM ? 39626.1 : 483178.25;
+  let rows = [...provData()];
+  const {key,dir} = provSort;
+  rows.sort((a,b)=>{
+    let va=a[key],vb=b[key];
+    if(typeof va==="string") return dir==="asc"?va.localeCompare(vb,"zh"):vb.localeCompare(va,"zh");
+    va=va??-Infinity; vb=vb??-Infinity;
+    return dir==="asc"?va-vb:vb-va;
+  });
+  document.getElementById("prov-table-count").textContent = `共 ${rows.length} 个统计省区`;
+  document.getElementById("prov-tbody").innerHTML = rows.map((d,i)=>{
+    const rank = provSort.key==="v"&&provSort.dir==="desc" ? i+1 : (provData().slice().sort((a,b)=>b.v-a.v).findIndex(x=>x.n===d.n)+1);
+    const rankCls = rank<=3 ? "top3":"";
+    let extra;
+    if(isM){
+      extra = d.yoy==null ? "—" :
+        `<span class="yoy-pill ${yoyClass(d.yoy)}">${yoyText(d.yoy)}</span>`;
+    }else{
+      extra = (d.v/national*100).toFixed(2)+"%";
+    }
+    return `<tr class="${rankCls}">
+      <td><span class="rank">${rank}</span>${d.n}</td>
+      <td>${fmt(d.v,1)}</td>
+      <td>${extra}</td>
+    </tr>`;
+  }).join("");
+  document.querySelectorAll("#prov-thead th").forEach(th=>{
+    const ar=th.querySelector(".arrow"); if(!ar) return;
+    ar.textContent = th.dataset.k===provSort.key ? (provSort.dir==="asc"?"▲":"▼") : "";
+  });
+}
+
+document.querySelectorAll("#prov-seg button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll("#prov-seg button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    provDs=b.dataset.ds; provSort={key:"v",dir:"desc"};
+    renderProv();
+  });
+});
+
+/* ============================================================
+ * 企业
+ * ============================================================ */
+function renderCompanies(){
+  document.getElementById("co-cards").innerHTML = COMPANIES.map(c=>`
+    <div class="card co">
+      <span class="metric">${c.metric}</span>
+      <div>
+        <div class="co-name">${c.name}</div>
+        <div class="co-code">${c.code}</div>
+      </div>
+      <div class="co-out">${fmt(c.output,0)}<span class="u">万吨</span></div>
+      <div><span class="badge ${yoyClass(c.yoy)}">${yoyText(c.yoy)}</span> <span style="font-size:12px;color:var(--muted)">同比</span></div>
+      <div class="co-note">${c.note}</div>
+    </div>`).join("");
+
+  const c1 = getChart("chart-co");
+  if(c1){
+    const sorted=[...COMPANIES].sort((a,b)=>a.output-b.output);
+    c1.setOption({
+      tooltip:{trigger:"axis",axisPointer:{type:"shadow"},valueFormatter:v=>fmt(v,0)+" 万吨"},
+      grid:{left:80,right:70,top:16,bottom:30},
+      xAxis:{type:"value",axisLabel:{color:COLOR.muted},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+      yAxis:{type:"category",data:sorted.map(d=>d.name),axisLabel:{fontSize:13,fontWeight:700,color:COLOR.coal},axisTick:{show:false}},
+      series:[{type:"bar",barMaxWidth:24,
+        data:sorted.map(d=>({value:d.output,itemStyle:{color:d.yoy<0?COLOR.coal:COLOR.amberDeep,borderRadius:[0,6,6,0]}})),
+        label:{show:true,position:"right",fontSize:11.5,color:COLOR.muted,formatter:p=>fmt(p.value,0)}}]
+    });
+  }
+  const c2 = getChart("chart-shenhua");
+  if(c2){
+    const sorted=[...SHENHUA_MINES].sort((a,b)=>a.v-b.v);
+    c2.setOption({
+      tooltip:{trigger:"axis",axisPointer:{type:"shadow"},valueFormatter:v=>v+" 百万吨"},
+      grid:{left:84,right:56,top:16,bottom:30},
+      xAxis:{type:"value",axisLabel:{color:COLOR.muted},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+      yAxis:{type:"category",data:sorted.map(d=>d.n),axisLabel:{fontSize:12,color:COLOR.coal},axisTick:{show:false}},
+      series:[{type:"bar",barMaxWidth:18,data:sorted.map(d=>({value:d.v,itemStyle:{color:COLOR.blue,borderRadius:[0,5,5,0]}})),
+        label:{show:true,position:"right",fontSize:11,color:COLOR.muted}}]
+    });
+  }
+}
+
+/* ============================================================
+ * 自定义明细（CSV / Excel，localStorage）
+ * ============================================================ */
+const STORE_KEY = "coal_custom_records_v1";
+let customRecords = [];
+try{ customRecords = JSON.parse(localStorage.getItem(STORE_KEY)||"[]"); }catch(e){ customRecords=[]; }
+let mineKeyword = "";
+
+const dropZone=document.getElementById("drop-zone");
+const fileInput=document.getElementById("file-input");
+document.getElementById("pick-file").addEventListener("click",e=>{e.stopPropagation();fileInput.click();});
+dropZone.addEventListener("click",()=>fileInput.click());
+fileInput.addEventListener("change",e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); fileInput.value=""; });
+["dragover","dragenter"].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.add("drag");}));
+["dragleave","drop"].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.remove("drag");}));
+dropZone.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+
+document.getElementById("download-tpl").addEventListener("click",downloadTemplate);
+document.getElementById("export-csv").addEventListener("click",exportCSV);
+document.getElementById("clear-all").addEventListener("click",()=>{
+  if(confirm("确定清空本机保存的全部自定义明细吗？此操作不可恢复。")){
+    customRecords=[]; saveRecords(); renderCustom();
+  }
+});
+document.getElementById("load-demo").addEventListener("click",loadDemo);
+document.getElementById("mine-search").addEventListener("input",e=>{mineKeyword=e.target.value.trim().toLowerCase();renderMineTable();});
+
+function saveRecords(){ localStorage.setItem(STORE_KEY,JSON.stringify(customRecords)); }
+
+function downloadTemplate(){
+  const rows=[
+    ["统计期","企业名称","煤矿名称","省份","产量(万吨)","同比(%)","备注"],
+    ["2026-11","示例煤业集团","一号煤矿","山西",320.5,-8.2,"示例数据，可删除"],
+    ["2026-11","示例能源公司","二号矿井","内蒙古",410.0,3.1,""]
+  ];
+  const csv="\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
+  downloadBlob(csv,"煤矿产量明细模板.csv","text/csv;charset=utf-8");
+}
+function csvCell(v){
+  v=v==null?"":String(v);
+  return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+}
+function downloadBlob(content,name,type){
+  const blob=new Blob([content],{type});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),800);
+}
+
+function exportCSV(){
+  if(!customRecords.length) return;
+  const head=["统计期","企业名称","煤矿名称","省份","产量(万吨)","同比(%)","备注"];
+  const lines=[head.join(",")].concat(customRecords.map(r=>
+    [r.period,r.company,r.mine,r.province,r.output,r.yoy,r.note].map(csvCell).join(",")));
+  downloadBlob("\uFEFF"+lines.join("\r\n"),"煤矿产量明细导出.csv","text/csv;charset=utf-8");
+}
+
+function loadDemo(){
+  customRecords=[
+    {period:"2026-11",company:"示例煤业集团",mine:"一号煤矿",province:"山西",output:320.5,yoy:-8.2,note:"示例数据"},
+    {period:"2026-11",company:"示例煤业集团",mine:"二号煤矿",province:"山西",output:268.1,yoy:-12.4,note:"示例数据"},
+    {period:"2026-11",company:"示例能源公司",mine:"露天矿",province:"内蒙古",output:410.0,yoy:3.1,note:"示例数据"},
+    {period:"2026-11",company:"示例能源公司",mine:"三号矿井",province:"陕西",output:198.6,yoy:1.7,note:"示例数据"}
+  ];
+  saveRecords(); renderCustom();
+}
+
+async function handleFile(file){
+  const name=file.name.toLowerCase();
+  try{
+    let rows;
+    if(name.endsWith(".csv")||name.endsWith(".txt")){
+      const text=await file.text();
+      rows=parseCSV(text.replace(/^\uFEFF/,""));
+    }else{
+      await loadXLSX();
+      const buf=await file.arrayBuffer();
+      const wb=XLSX.read(buf,{type:"array"});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+    }
+    const records=mapRows(rows);
+    if(!records.length){ alert("未解析到有效数据，请确认包含“企业名称”“产量”等列，或使用模板。"); return; }
+    let added=0, updated=0;
+    records.forEach(r=>{
+      const idx=customRecords.findIndex(x=>x.period===r.period&&x.company===r.company&&x.mine===r.mine);
+      if(idx>=0){customRecords[idx]=r;updated++;} else {customRecords.push(r);added++;}
+    });
+    saveRecords(); renderCustom();
+    alert(`导入完成：新增 ${added} 条，更新 ${updated} 条。`);
+  }catch(err){
+    console.error(err);
+    alert("文件解析失败："+err.message);
+  }
+}
+
+function loadXLSX(){
+  return new Promise((resolve,reject)=>{
+    if(window.XLSX) return resolve();
+    const s=document.createElement("script");
+    s.src="https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload=resolve; s.onerror=()=>reject(new Error("Excel 解析库加载失败，请检查网络或改用 CSV"));
+    document.head.appendChild(s);
+  });
+}
+
+function parseCSV(text){
+  const rows=[]; let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){
+      if(ch=='"'){ if(text[i+1]=='"'){cur+='"';i++;} else q=false; }
+      else cur+=ch;
+    }else{
+      if(ch=='"') q=true;
+      else if(ch===","){row.push(cur);cur="";}
+      else if(ch==="\n"){row.push(cur);rows.push(row);row=[];cur="";}
+      else if(ch==="\r"){}
+      else cur+=ch;
+    }
+  }
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(r=>r.some(c=>String(c).trim()!==""));
+}
+
+function mapRows(rows){
+  if(!rows.length) return [];
+  const head=rows[0].map(h=>String(h).trim());
+  const alias={
+    period:["统计期","月份","日期","时间","报告期"],
+    company:["企业名称","企业","公司","集团","集团名称"],
+    mine:["煤矿名称","煤矿","矿井","矿山","矿名"],
+    province:["省份","地区","省","省区"],
+    output:["产量(万吨)","产量（万吨）","产量","原煤产量","商品煤产量","产量_万吨"],
+    yoy:["同比(%)","同比（%）","同比增速","同比","yoy"],
+    note:["备注","说明","note"]
+  };
+  const idx={};
+  for(const k of Object.keys(alias)){
+    idx[k]=head.findIndex(h=>alias[k].some(a=>h.replace(/\s/g,"")===a.replace(/\s/g,"")||h.includes(a)));
+  }
+  const out=[];
+  for(let i=1;i<rows.length;i++){
+    const r=rows[i];
+    const num=v=>{ if(v==null||v==="")return null; const n=parseFloat(String(v).replace(/[,%，]/g,"")); return isNaN(n)?null:n; };
+    const output=idx.output>=0?num(r[idx.output]):null;
+    const company=idx.company>=0?String(r[idx.company]||"").trim():"";
+    if(output==null && !company) continue;
+    out.push({
+      period:idx.period>=0?String(r[idx.period]||"").trim():"未标注",
+      company:company||"未填写企业",
+      mine:idx.mine>=0?String(r[idx.mine]||"").trim():"",
+      province:idx.province>=0?String(r[idx.province]||"").trim():"",
+      output:output||0,
+      yoy:idx.yoy>=0?num(r[idx.yoy]):null,
+      note:idx.note>=0?String(r[idx.note]||"").trim():""
+    });
+  }
+  return out;
+}
+
+function renderCustom(){
+  const has=customRecords.length>0;
+  document.getElementById("custom-panel").hidden=!has;
+  document.getElementById("custom-empty").style.display=has?"none":"block";
+  if(!has){ const c=charts["chart-custom"]; if(c)c.clear(); return; }
+
+  const total=customRecords.reduce((s,r)=>s+(+r.output||0),0);
+  const periods=[...new Set(customRecords.map(r=>r.period))].sort();
+  document.getElementById("cs-count").textContent=customRecords.length;
+  document.getElementById("cs-total").textContent=fmt(total,1);
+  document.getElementById("cs-period").innerHTML="统计期：<b>"+periods.join("、")+"</b>";
+  renderMineTable();
+  renderCustomChart();
+}
+
+function renderMineTable(){
+  const kw=mineKeyword;
+  const rows=customRecords
+    .filter(r=>!kw || [r.period,r.company,r.mine,r.province,r.note].join(" ").toLowerCase().includes(kw))
+    .sort((a,b)=>b.output-a.output);
+  document.getElementById("mine-tbody").innerHTML = rows.map((r)=>{
+    const realIdx=customRecords.indexOf(r);
+    const yoy = r.yoy==null ? "—" : `<span class="yoy-pill ${yoyClass(r.yoy)}">${yoyText(r.yoy)}</span>`;
+    return `<tr>
+      <td>${escapeHtml(r.period)}</td>
+      <td>${escapeHtml(r.company)}</td>
+      <td>${escapeHtml(r.mine||"—")}</td>
+      <td>${escapeHtml(r.province||"—")}</td>
+      <td>${fmt(r.output,1)}</td>
+      <td>${yoy}</td>
+      <td style="text-align:left;white-space:normal;max-width:220px;color:var(--muted)">${escapeHtml(r.note||"")}</td>
+      <td><button class="del-row" data-i="${realIdx}">删除</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">没有匹配“${escapeHtml(kw)}”的记录</td></tr>`;
+  document.querySelectorAll(".del-row").forEach(b=>b.addEventListener("click",()=>{
+    customRecords.splice(+b.dataset.i,1); saveRecords(); renderCustom();
+  }));
+}
+
+function renderCustomChart(){
+  const map={};
+  customRecords.forEach(r=>{ map[r.company]=(map[r.company]||0)+(+r.output||0); });
+  const arr=Object.entries(map).map(([n,v])=>({n,v})).sort((a,b)=>a.v-b.v);
+  const c=getChart("chart-custom"); if(!c) return;
+  c.setOption({
+    title:{text:"按企业汇总产量（万吨）",left:0,top:0,textStyle:{fontSize:14,fontWeight:700,color:COLOR.coal}},
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"},valueFormatter:v=>fmt(v,1)+" 万吨"},
+    grid:{left:130,right:70,top:40,bottom:24},
+    xAxis:{type:"value",axisLabel:{color:COLOR.muted},splitLine:{lineStyle:{color:COLOR.grid,type:"dashed"}}},
+    yAxis:{type:"category",data:arr.map(d=>d.n),axisLabel:{color:COLOR.coal,fontSize:12},axisTick:{show:false}},
+    series:[{type:"bar",barMaxWidth:20,data:arr.map(d=>({value:+d.v.toFixed(1),itemStyle:{color:COLOR.amberDeep,borderRadius:[0,5,5,0]}})),
+      label:{show:true,position:"right",fontSize:11,color:COLOR.muted}}]
+  },true);
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+/* ============================================================
+ * 启动：加载 ECharts（带 CDN 备用）
+ * ============================================================ */
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src=src; s.onload=resolve; s.onerror=reject;
+    document.head.appendChild(s);
+  });
+}
+(async function init(){
+  try{
+    if(typeof echarts==="undefined"){
+      try{ await loadScript("https://fastly.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"); }
+      catch(e){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.1/echarts.min.js"); }
+    }
+  }catch(e){
+    console.error("图表库加载失败",e);
+  }
+  renderMonthly();
+  renderCum();
+  renderCumYoy();
+  renderProv();
+  renderCompanies();
+  renderCustom();
+})();
+</script>
+</body>
+</html>
